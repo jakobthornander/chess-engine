@@ -1,44 +1,9 @@
+#include "include/board.h"
+
 #include <cstdint>
 #include <iostream>
 #include <tuple>
 #include <vector>
-
-struct Move {
-    uint8_t from;
-    uint8_t to;
-};
-
-class Board {
-public:
-    void set_start_position();
-    void print_board();
-    void make_move(Move move);
-    std::vector<Move> legal_moves(bool colour);
-
-private:
-    std::tuple<bool, int> piece_at(uint8_t square);
-    std::vector<uint8_t> knight_moves(uint8_t square);
-    std::vector<uint8_t> bishop_moves(uint8_t square);
-    std::vector<uint8_t> rook_moves(uint8_t square);
-    std::vector<uint8_t> pawn_moves(uint8_t square);
-    std::vector<uint8_t> queen_moves(uint8_t square);
-    std::vector<uint8_t> king_moves(uint8_t square);
-    std::vector<Move> candidate_moves(bool colour);
-    bool is_in_check(bool colour);
-
-struct Pieces {
-    uint64_t pawns   = 0;
-    uint64_t knights = 0;
-    uint64_t bishops = 0;
-    uint64_t rooks   = 0;
-    uint64_t queens  = 0;
-    uint64_t king    = 0;
-};
-
-    Pieces white;
-    Pieces black;
-
-};
 
 void Board::set_start_position() {
     // Start for white
@@ -71,7 +36,11 @@ void Board::set_start_position() {
     white = True
     black = False
 */
-std::tuple<bool, int> Board::piece_at(uint8_t square) {
+std::tuple<bool, int> Board::piece_at(std::uint8_t square) const {
+    if (square >= 64) {
+        return {false, 0};
+    }
+
     uint64_t bit = 1ULL << square;
 
     if (bit & white.pawns)   return {true, 1};
@@ -440,7 +409,6 @@ void Board::make_move(Move move) {
     const uint64_t from_bit = 1ULL << move.from;
     const uint64_t to_bit = 1ULL << move.to;
 
-    // Ta bort motståndarens pjäs om målrutan är upptagen.
     switch (target_piece) {
         case 1: opponent.pawns   &= ~to_bit; break;
         case 2: opponent.knights &= ~to_bit; break;
@@ -449,7 +417,6 @@ void Board::make_move(Move move) {
         case 5: opponent.queens  &= ~to_bit; break;
     }
 
-    // Töm startrutan och sätt pjäsen på målrutan.
     switch (piece) {
         case 1: side.pawns   &= ~from_bit; side.pawns   |= to_bit; break;
         case 2: side.knights &= ~from_bit; side.knights |= to_bit; break;
@@ -458,12 +425,4 @@ void Board::make_move(Move move) {
         case 5: side.queens  &= ~from_bit; side.queens  |= to_bit; break;
         case 6: side.king    &= ~from_bit; side.king    |= to_bit; break;
     }
-}
-
-int main() {
-    Board board;
-    board.set_start_position();
-    board.print_board();
-
-    return 0;
 }
