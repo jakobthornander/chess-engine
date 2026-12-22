@@ -1,9 +1,7 @@
-#include "include/board.h"
+#include "board.h"
 
-#include <cstdint>
 #include <iostream>
 #include <tuple>
-#include <vector>
 
 void Board::set_start_position() {
     // Start for white
@@ -36,12 +34,12 @@ void Board::set_start_position() {
     white = True
     black = False
 */
-std::tuple<bool, int> Board::piece_at(std::uint8_t square) const {
+std::tuple<bool, int> Board::piece_at(Square square) const {
     if (square >= 64) {
         return {false, 0};
     }
 
-    uint64_t bit = 1ULL << square;
+    Bitboard bit = 1ULL << square;
 
     if (bit & white.pawns)   return {true, 1};
     if (bit & white.knights) return {true, 2};
@@ -60,6 +58,17 @@ std::tuple<bool, int> Board::piece_at(std::uint8_t square) const {
     return {false, 0}; // Empty square
 }
 
+Bitboard Board::king(bool colour) const {
+    return colour ? white.king : black.king;
+}
+
+Bitboard Board::occupied(bool colour) const {
+    const Pieces& side = colour ? white : black;
+
+    return side.pawns | side.knights | side.bishops |
+           side.rooks | side.queens | side.king;
+}
+
 void Board::print_board() {
     const char* white_symbols = ".PNBRQK";
     const char* black_symbols = ".pnbrqk";
@@ -68,7 +77,7 @@ void Board::print_board() {
         std::cout << rank + 1 << "  ";
 
         for (int file = 0; file < 8; ++file) {
-            int square = rank * 8 + (7 - file);
+            const Square square = static_cast<Square>(rank * 8 + (7 - file));
             auto [is_white, piece] = piece_at(square);
 
             char symbol = is_white ? white_symbols[piece] : black_symbols[piece];
@@ -80,314 +89,6 @@ void Board::print_board() {
     }
 
     std::cout << "\n   a b c d e f g h\n";
-}
-
-std::vector<uint8_t> Board::knight_moves(uint8_t square) {
-    std::vector<uint8_t> valid_moves;
-
-    auto [colour, piece] = piece_at(square);
-    bool player_colour   = colour;
-
-    int row = square / 8;
-    int col = square % 8; 
-    
-    const int offsets[8][2] = {
-        { 2, 1}, { 2, -1},
-        {-2, 1}, {-2, -1},
-        { 1, 2}, { 1, -2},
-        {-1, 2}, {-1, -2}
-    };
-    
-    for (const auto& [dr, dc] : offsets) {
-        int new_row = row + dr;
-        int new_col = col + dc;
-
-        if (new_row < 0 || new_row >= 8 ||
-            new_col < 0 || new_col >= 8) {
-            continue;
-        }
-
-        uint8_t target = static_cast<uint8_t>(new_row * 8 + new_col);
-        auto [target_colour, target_piece] = piece_at(target);
-
-        if (target_colour != player_colour || target_piece == 0) {
-            valid_moves.push_back(target);
-        }
-    }
-    return valid_moves;
-}
-
-std::vector<uint8_t> Board::bishop_moves(uint8_t square) {
-    std::vector<uint8_t> valid_moves;
-    auto [colour, piece] = piece_at(square);
-    bool player_colour = colour;
-
-    int row = square / 8;
-    int col = square % 8;
-
-    const int directions[4][2] = {
-        {1, 1}, {1, -1}, {-1, 1}, {-1, -1}
-    };
-
-    for (const auto& [dr, dc] : directions) {
-        int new_row = row + dr;   
-        int new_col = col + dc;
-
-        while (new_row >= 0 && new_row < 8 &&
-               new_col >= 0 && new_col < 8) {
-
-            uint8_t target = static_cast<uint8_t>(new_row * 8 + new_col);
-            auto [target_colour, target_piece] = piece_at(target);
-            
-            if (target_piece == 0) {
-                valid_moves.push_back(target);
-            } else if (target_colour != player_colour) {
-                valid_moves.push_back(target);
-                break;
-            } else {
-                break;
-            } 
-
-            new_row += dr;
-            new_col += dc;
-        }
-    }
-    return valid_moves;
-}
-
-std::vector<uint8_t> Board::rook_moves(uint8_t square) {
-    std::vector<uint8_t> valid_moves;
-
-    auto [colour, piece] = piece_at(square);
-    bool player_colour   = colour;
-
-    int row = square / 8;
-    int col = square % 8;
-
-    const int directions[4][2] {
-        {1, 0}, {-1, 0}, {0, 1}, {0, -1}
-    };
-
-    for (const auto& [dr, dc] : directions) {
-
-        int new_row = row + dr;
-        int new_col = col + dc;
-
-        while (new_row >= 0 && new_row < 8 &&
-               new_col >= 0 && new_col < 8) {
-
-            uint8_t target = static_cast<uint8_t>(new_row * 8 + new_col);
-            auto [target_colour, target_piece] = piece_at(target);
-            
-            if (target_piece == 0) {
-                valid_moves.push_back(target);
-            } else if (target_colour != player_colour) {
-                valid_moves.push_back(target);
-                break;
-            } else {
-                break;
-            } 
-
-            new_row += dr;
-            new_col += dc;
-        }
-
-    }
-    return valid_moves;
-}
-
-std::vector<uint8_t> Board::pawn_moves(uint8_t square) {
-    std::vector<uint8_t> valid_moves;
-
-    if (square >= 64) {
-        return valid_moves;
-    }
-
-    auto [player_colour, piece] = piece_at(square);
-    if (piece != 1) {
-        return valid_moves;
-    }
-
-    int row = square / 8;
-    int col = square % 8;
-    int direction = player_colour ? 1 : -1;
-    int start_row = player_colour ? 1 : 6;
-    int max_steps = (row == start_row) ? 2 : 1;
-
-    for (int step = 1; step <= max_steps; ++step) {
-        int new_row = row + step * direction;
-        if (new_row < 0 || new_row >= 8) {
-            break;
-        }
-
-        uint8_t target = static_cast<uint8_t>(new_row * 8 + col);
-        if (std::get<1>(piece_at(target)) != 0) {
-            break;
-        }
-
-        valid_moves.push_back(target);
-    }
-
-    int new_row = row + direction;
-    if (new_row < 0 || new_row >= 8) {
-        return valid_moves;
-    }
-
-    for (int dc : {-1, 1}) {
-        int new_col = col + dc;
-        if (new_col < 0 || new_col >= 8) {
-            continue;
-        }
-
-        uint8_t target = static_cast<uint8_t>(new_row * 8 + new_col);
-        auto [target_colour, target_piece] = piece_at(target);
-        if (target_piece != 0 && target_colour != player_colour) {
-            valid_moves.push_back(target);
-        }
-    }
-
-    return valid_moves;
-}
-
-std::vector<uint8_t> Board::queen_moves(uint8_t square) {
-    std::vector<uint8_t> valid_moves;
-
-    auto [colour, piece] = piece_at(square);
-    bool player_colour   = colour;
-
-    int row = square / 8;
-    int col = square % 8;
-
-    const int directions[8][2] = {
-        { 1, 0}, { -1, 0},
-        { 0, 1}, { 0, -1},
-        { 1, 1}, { 1, -1},
-        {-1, 1}, {-1, -1}
-    };
-
-    for (const auto& [dr, dc] : directions) {
-
-        int new_row = row + dr;
-        int new_col = col + dc;
-
-        while (new_row >= 0 && new_row < 8 &&
-               new_col >= 0 && new_col < 8) {
-
-            uint8_t target = static_cast<uint8_t>(new_row * 8 + new_col);
-            auto [target_colour, target_piece] = piece_at(target);
-            
-            if (target_piece == 0) {
-                valid_moves.push_back(target);
-            } else if (target_colour != player_colour) {
-                valid_moves.push_back(target);
-                break;
-            } else {
-                break;
-            } 
-
-            new_row += dr;
-            new_col += dc;
-        }
-
-    }
-    return valid_moves;
-}
-
-std::vector<uint8_t> Board::king_moves(uint8_t square) {
-    std::vector<uint8_t> valid_moves;
-
-    auto [player_colour, piece] = piece_at(square);
-
-    int row = square / 8;
-    int col = square % 8;
-
-    const int offsets[8][2] = {
-        { 1,  0}, {-1,  0}, { 0,  1}, { 0, -1},
-        { 1,  1}, { 1, -1}, {-1,  1}, {-1, -1}
-    };
-
-    for (const auto& [dr, dc] : offsets) {
-        int new_row = row + dr;
-        int new_col = col + dc;
-
-        if (new_row < 0 || new_row >= 8 ||
-            new_col < 0 || new_col >= 8) {
-            continue;
-        }
-
-        uint8_t target = static_cast<uint8_t>(new_row * 8 + new_col);
-        auto [target_colour, target_piece] = piece_at(target);
-
-        if (target_piece == 0) {
-            valid_moves.push_back(target);
-        } else if (target_colour != player_colour) {
-            valid_moves.push_back(target);
-        }
-    }
-
-    return valid_moves;
-}
-
-std::vector<Move> Board::candidate_moves(bool colour) {
-    const Pieces& side = colour ? white : black;
-    uint64_t all_pieces = side.pawns | side.knights | side.bishops |
-                          side.rooks | side.queens | side.king;
-
-    std::vector<Move> moves;
-    std::vector<uint8_t> temp;
-
-    for (uint8_t i = 0; i < 64; i++) {
-        if ((1ULL << i) & all_pieces) {
-            auto [piece_colour, piece] = piece_at(i);
-
-            switch (piece) {
-                case 1: temp = pawn_moves(i); break;
-                case 2: temp = knight_moves(i); break;
-                case 3: temp = bishop_moves(i); break;
-                case 4: temp = rook_moves(i); break;
-                case 5: temp = queen_moves(i); break;
-                case 6: temp = king_moves(i); break;
-                default: continue;
-            }
-
-            for (uint8_t target : temp) {
-                moves.push_back({i, target});
-            }
-        }
-    }
-    return moves;
-}
-
-bool Board::is_in_check(bool colour) {
-
-    auto all_moves = candidate_moves(!colour);
-    uint64_t king = colour ? white.king : black.king;
-
-    for (Move move : all_moves) {
-        if (king & (1ULL << move.to)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-std::vector<Move> Board::legal_moves(bool colour) {
-    std::vector<Move> moves;
-    uint64_t enemy_king = colour ? black.king : white.king;
-
-    for (Move move : candidate_moves(colour)) {
-        if (enemy_king & (1ULL << move.to)) {
-            continue;
-        }
-
-        Board copy = *this;
-        copy.make_move(move);
-        if (!copy.is_in_check(colour)) {
-            moves.push_back(move);
-        }
-    }
-
-    return moves;
 }
 
 void Board::make_move(Move move) {
@@ -406,8 +107,8 @@ void Board::make_move(Move move) {
     Pieces& side = is_white ? white : black;
     Pieces& opponent = is_white ? black : white;
 
-    const uint64_t from_bit = 1ULL << move.from;
-    const uint64_t to_bit = 1ULL << move.to;
+    const Bitboard from_bit = 1ULL << move.from;
+    const Bitboard to_bit = 1ULL << move.to;
 
     switch (target_piece) {
         case 1: opponent.pawns   &= ~to_bit; break;

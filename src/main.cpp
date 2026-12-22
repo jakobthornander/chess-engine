@@ -1,4 +1,4 @@
-#include "include/board.h"
+#include "board.h"
 
 int main() {
     Board board;
